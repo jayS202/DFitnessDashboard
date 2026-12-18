@@ -1,0 +1,366 @@
+Project GymDashboard {
+  database_type: 'PostgreSQL'
+  Note: '''
+    Owner-managed dashboard for a single gym in India.
+    - Money is stored in paise (INR x 100): Rs 1,500 = 150000.
+    - Timestamps are stored in UTC; calendar dates use the gym timezone (Asia/Kolkata).
+    - Mirrors db/schema.sql, which is the source of truth.
+  '''
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+Enum duration_unit {
+  day
+  month
+  year
+}
+
+Enum workout_goal {
+  weight_loss
+  weight_gain
+  fitness
+  bodybuilding
+  aerobics
+  health
+}
+
+Enum gender {
+  male
+  female
+  other
+  prefer_not_to_say
+}
+
+Enum membership_status {
+  pending_payment
+  paid
+  cancelled
+}
+
+Enum payment_method {
+  cash
+  upi
+  card
+  bank_transfer
+  cheque
+  other
+  online_link
+}
+
+Enum payment_status {
+  pending
+  succeeded
+  failed
+  expired
+  cancelled
+}
+
+Enum reminder_status {
+  queued
+  sent
+  delivered
+  read
+  failed
+  skipped
+}
+
+Enum notification_type {
+  payment_succeeded
+  payment_failed
+  payment_link_expired
+  late_payment_review
+  reminder_failed
+}
+
+// ---------------------------------------------------------------------------
+// Gym and owner
+// ---------------------------------------------------------------------------
+
+Table gym_settings {
+  id smallint [pk, default: 1, note: 'Always 1: single-row table']
+  name text [not null]
+  address text
+  phone text
+  email text
+  timezone text [not null, default: 'Asia/Kolkata']
+  currency char(3) [not null, default: 'INR']
+  reminder_days_before smallint [not null, default: 2, note: '0-30']
+  updated_at timestamptz [not null, default: `now()`]
+
+  Note: 'Gym details and app settings'
+}
+
+Table owners {
+  id uuid [pk, default: `gen_random_uuid()`]
+  firebase_uid text [not null, unique, note: 'Login is handled by Firebase']
+  full_name text [not null]
+  email text [not null]
+  last_login_at timestamptz
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    `lower(email)` [unique, name: 'owners_email_key']
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Members
+// ---------------------------------------------------------------------------
+
+Table members {
+  id uuid [pk, default: `gen_random_uuid()`]
+  full_name text [not null]
+  phone text [not null, unique, note: 'Format +91XXXXXXXXXX']
+  email text
+  date_of_birth date
+  gender gender
+  height_cm "numeric(4,1)" [note: '50-250']
+  weight_kg "numeric(4,1)" [note: '20-300']
+  address text
+  emergency_contact_name text
+  emergency_contact_phone text
+  emergency_contact_relation text
+  photo_path text
+  health_notes text [note: 'Sensitive; requires health_consent_at']
+  health_consent_at timestamptz
+  whatsapp_opt_in boolean [not null, default: false]
+  whatsapp_opt_in_at timestamptz [note: 'Required when whatsapp_opt_in is true']
+  archived_at timestamptz [note: 'Members are archived, never deleted']
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    `lower(full_name)` [name: 'members_name_idx']
+    `lower(email)` [name: 'members_email_idx']
+  }
+}
+
+Table member_workout_goals {
+  member_id uuid [not null]
+  goal workout_goal [not null]
+
+  indexes {
+    (member_id, goal) [pk]
+  }
+
+  Note: 'A member can have several goals'
+}
+
+// ---------------------------------------------------------------------------
+// Plans and memberships
+// ---------------------------------------------------------------------------
+
+Table plans {
+  id uuid [pk, default: `gen_random_uuid()`]
+  name text [not null]
+  description text
+  duration_value integer [not null, note: '> 0']
+  duration_unit duration_unit [not null]
+  price_paise bigint [not null, note: '> 0']
+  is_active boolean [not null, default: true]
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    `lower(name)` [unique, name: 'plans_name_key']
+  }
+
+  Note: 'The price list'
+}
+
+Table memberships {
+  id uuid [pk, default: `gen_random_uuid()`]
+  member_id uuid [not null]
+  plan_id uuid [not null]
+  plan_name text [not null, note: 'Copied from plan']
+  duration_value integer [not null, note: 'Copied from plan']
+  duration_unit duration_unit [not null, note: 'Copied from plan']
+  price_paise bigint [not null, note: 'Copied from plan']
+  start_date date [not null, note: 'Chosen by the owner']
+  end_date date [note: 'Generated: start_date + duration - 1 day']
+  status membership_status [not null, default: 'pending_payment']
+  overlap_acknowledged boolean [not null, default: false]
+  paid_at timestamptz [note: 'Set if and only if status = paid']
+  cancelled_at timestamptz [note: 'Set if and only if status = cancelled']
+  cancellation_reason text
+  notes text
+  created_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (member_id, start_date) [name: 'memberships_member_idx']
+    end_date [name: 'memberships_paid_end_idx', note: 'Partial: WHERE status = paid']
+    created_at [name: 'memberships_pending_idx', note: 'Partial: WHERE status = pending_payment']
+  }
+
+  Note: 'A plan bought by a member for specific dates'
+}
+
+// ---------------------------------------------------------------------------
+// Payments
+// ---------------------------------------------------------------------------
+
+Table payments {
+  id uuid [pk, default: `gen_random_uuid()`]
+  membership_id uuid [not null]
+  amount_paise bigint [not null, note: 'Must equal memberships.price_paise']
+  currency char(3) [not null, default: 'INR']
+  method payment_method [not null]
+  status payment_status [not null, note: 'Offline payments: succeeded or cancelled only']
+  provider text [note: 'For example razorpay']
+  provider_link_id text
+  provider_payment_id text
+  payment_link_url text
+  link_expires_at timestamptz
+  paid_at timestamptz [note: 'Set if and only if status = succeeded']
+  failure_reason text
+  reference text [note: 'Receipt or UPI reference for offline payments']
+  notes text
+  recorded_by uuid
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    membership_id [unique, name: 'payments_one_success_key', note: 'Partial: WHERE status = succeeded']
+    membership_id [unique, name: 'payments_one_pending_key', note: 'Partial: WHERE status = pending']
+    (provider, provider_link_id) [unique, name: 'payments_provider_link_key']
+    (provider, provider_payment_id) [unique, name: 'payments_provider_payment_key']
+    (membership_id, created_at) [name: 'payments_membership_idx']
+  }
+
+  Note: 'Offline payments and online payment links'
+}
+
+Table payment_events {
+  id uuid [pk, default: `gen_random_uuid()`]
+  provider text [not null]
+  provider_event_id text [not null]
+  event_type text [not null]
+  payment_id uuid
+  payload jsonb [not null]
+  signature_verified boolean [not null]
+  received_at timestamptz [not null, default: `now()`]
+  processed_at timestamptz
+  processing_error text
+
+  indexes {
+    (provider, provider_event_id) [unique]
+    payment_id
+  }
+
+  Note: 'Confirmations from the payment provider'
+}
+
+// ---------------------------------------------------------------------------
+// Reminders, notifications and audit log
+// ---------------------------------------------------------------------------
+
+Table whatsapp_reminders {
+  id uuid [pk, default: `gen_random_uuid()`]
+  membership_id uuid [not null, unique]
+  reminder_date date [not null]
+  phone text [not null]
+  template_name text
+  provider text
+  provider_message_id text
+  status reminder_status [not null, default: 'queued']
+  attempts smallint [not null, default: 0]
+  last_attempt_at timestamptz
+  sent_at timestamptz
+  delivered_at timestamptz
+  failure_reason text
+  skip_reason text
+  created_at timestamptz [not null, default: `now()`]
+  updated_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (provider, provider_message_id) [unique]
+  }
+
+  Note: 'At most one expiry reminder per membership'
+}
+
+Table owner_notifications {
+  id uuid [pk, default: `gen_random_uuid()`]
+  type notification_type [not null]
+  title text [not null]
+  message text [not null]
+  member_id uuid
+  membership_id uuid
+  payment_id uuid
+  reminder_id uuid
+  read_at timestamptz [note: 'Empty means unread']
+  created_at timestamptz [not null, default: `now()`]
+
+  Note: 'Alerts on the owner dashboard'
+}
+
+Table audit_logs {
+  id bigint [pk, increment]
+  owner_id uuid
+  entity_type text [not null]
+  entity_id uuid [not null]
+  action text [not null]
+  old_values jsonb
+  new_values jsonb
+  created_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (entity_type, entity_id, created_at) [name: 'audit_logs_entity_idx']
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Relationships
+// ---------------------------------------------------------------------------
+
+Ref: member_workout_goals.member_id > members.id [delete: cascade]
+
+Ref: memberships.member_id > members.id
+Ref: memberships.plan_id > plans.id
+Ref: memberships.created_by > owners.id
+
+Ref: payments.membership_id > memberships.id
+Ref: payments.recorded_by > owners.id
+Ref: payment_events.payment_id > payments.id
+
+Ref: whatsapp_reminders.membership_id - memberships.id
+
+Ref: owner_notifications.member_id > members.id
+Ref: owner_notifications.membership_id > memberships.id
+Ref: owner_notifications.payment_id > payments.id
+Ref: owner_notifications.reminder_id > whatsapp_reminders.id
+
+Ref: audit_logs.owner_id > owners.id
+
+// ---------------------------------------------------------------------------
+// Groups (colour-coded areas in the diagram)
+// ---------------------------------------------------------------------------
+
+TableGroup gym_and_owner {
+  gym_settings
+  owners
+  audit_logs
+}
+
+TableGroup members_and_plans {
+  members
+  member_workout_goals
+  plans
+  memberships
+}
+
+TableGroup payments_group {
+  payments
+  payment_events
+}
+
+TableGroup messaging {
+  whatsapp_reminders
+  owner_notifications
+}

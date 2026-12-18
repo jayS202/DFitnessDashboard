@@ -1,0 +1,81 @@
+.gym-dashboard.capitalio-dashboard,
+body:has(.gym-dashboard) [data-slot='sidebar'][data-mobile='true'] {
+  --radius: 0.8rem;
+  --background: #f5f7f3;
+  --foreground: #202720;
+  --card: #ffffff;
+  --card-foreground: #202720;
+  --card-hover: #f7f9f5;
+  --popover: #ffffff;
+  --popover-foreground: #202720;
+  --primary: #c6f36b;
+  --primary-foreground: #1c2717;
+  --secondary: #edf2e8;
+  --secondary-foreground: #303b2c;
+  --muted: #eef1eb;
+  --muted-foreground: #738071;
+  --accent: #edf4e4;
+  --accent-foreground: #263522;
+  --destructive: #dc5555;
+  --border: #e5eae1;
+  --input: #e1e7dc;
+  --ring: #9cc94c;
+  --chart-1: #8fbd4b;
+  --chart-2: #6388ba;
+  --chart-3: #e2a34f;
+  --chart-4: #4c9b78;
+  --chart-5: #d66c6c;
+  --sidebar: #1c241f;
+  --sidebar-foreground: #d6dfd5;
+  --sidebar-primary: #c6f36b;
+  --sidebar-primary-foreground: #1c2717;
+  --sidebar-accent: #2c382e;
+  --sidebar-accent-foreground: #e8f6d4;
+  --sidebar-border: #303a33;
+  --sidebar-ring: #c6f36b;
+  --sidebar-muted: #93a092;
+  --sidebar-muted-foreground: #92a091;
+  --sidebar-badge: #2c382e;
+  --sidebar-divider: rgb(255 255 255 / 9%);
+  --sidebar-active-shadow: none;
+  --premium-from: #c6f36b;
+  --premium-mid: #c6f36b;
+  --premium-to: #a7d84d;
+  --premium-foreground: #1c2717;
+}
+
+.gym-dashboard .gym-active-sidebar-item,
+.gym-dashboard .active-sidebar-item {
+  background: rgb(198 243 107 / 13%) !important;
+  box-shadow: none !important;
+  color: #e8f6d4 !important;
+}
+
+.gym-dashboard .gym-active-sidebar-item::before,
+.gym-dashboard .active-sidebar-item::before {
+  display: none;
+}
+
+.gym-dashboard .shadow-custom {
+  box-shadow: 0 1px 2px rgb(24 34 25 / 4%);
+}
+
+.gym-dashboard .dashboard-icon-badge {
+  background: #edf5e2;
+  box-shadow: none;
+  color: #547c2b;
+}
+
+.gym-dashboard .premium-badge {
+  background: rgb(198 243 107 / 15%);
+  color: #668b35;
+}
+
+.gym-sidebar [data-slot='sidebar-menu-button'] {
+  min-height: 2.5rem;
+}
+
+.gym-dashboard :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
