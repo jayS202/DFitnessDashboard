@@ -60,3 +60,20 @@ def test_payment_cancel_normalizes_reason():
 
 def test_payment_cancel_allows_empty_reason():
     assert PaymentCancelRequest(reason=" ").reason is None
+
+
+def test_payment_create_does_not_charge_admission_fee_by_default():
+    payload = PaymentCreate(
+        membership_id="2e9d7c9d-ae58-4df0-8a39-0ee1bb69f5f2",
+        method="cash",
+    )
+    assert payload.charge_admission_fee is False
+
+
+def test_payment_create_accepts_explicit_admission_fee_selection():
+    payload = PaymentCreate(
+        membership_id="2e9d7c9d-ae58-4df0-8a39-0ee1bb69f5f2",
+        method="cash",
+        charge_admission_fee=True,
+    )
+    assert payload.charge_admission_fee is True

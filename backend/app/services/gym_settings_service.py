@@ -22,6 +22,7 @@ def _ensure_settings_row(db: Session) -> GymSetting:
             timezone="Asia/Kolkata",
             currency="INR",
             reminder_days_before=2,
+            admission_fee_paise=0,
         )
         .on_conflict_do_nothing(index_elements=[GymSetting.id])
     )

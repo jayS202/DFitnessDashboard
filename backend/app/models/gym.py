@@ -1,7 +1,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CHAR, CheckConstraint, DateTime, SmallInteger, Text, Uuid, func, text
+from sqlalchemy import BigInteger, CHAR, CheckConstraint, DateTime, SmallInteger, Text, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -15,6 +15,7 @@ class GymSetting(Base):
             "reminder_days_before BETWEEN 0 AND 30",
             name="reminder_days_before_range",
         ),
+        CheckConstraint("admission_fee_paise >= 0", name="admission_fee_paise_nonnegative"),
     )
 
     id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, server_default=text("1"))
@@ -25,6 +26,7 @@ class GymSetting(Base):
     timezone: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'Asia/Kolkata'"))
     currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, server_default=text("'INR'"))
     reminder_days_before: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("2"))
+    admission_fee_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 

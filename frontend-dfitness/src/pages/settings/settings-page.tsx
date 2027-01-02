@@ -3,6 +3,7 @@ import {
   Building2,
   Clock3,
   Info,
+  IndianRupee,
   MapPin,
   RotateCcw,
   Save,
@@ -183,13 +184,17 @@ function GoogleDriveConnectionCard() {
 export function SettingsPage() {
   const { settings, saveSettings, isLoading, isSaving, loadError } = useSettings()
   const [form, setForm] = useState<GymSettingsInput>(() => toGymSettingsInput(settings))
+  const [admissionFeeInput, setAdmissionFeeInput] = useState(() => (settings.admissionFeePaise / 100).toFixed(2))
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; message: string } | null>(null)
   const hasUserEdited = useRef(false)
   const savedForm = useMemo(() => toGymSettingsInput(settings), [settings])
   const isDirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(savedForm), [form, savedForm])
 
   useEffect(() => {
-    if (!hasUserEdited.current) setForm(savedForm)
+    if (!hasUserEdited.current) {
+      setForm(savedForm)
+      setAdmissionFeeInput((savedForm.admissionFeePaise / 100).toFixed(2))
+    }
   }, [savedForm])
 
   function update<K extends keyof GymSettingsInput>(key: K, value: GymSettingsInput[K]) {
@@ -204,6 +209,7 @@ export function SettingsPage() {
       const updated = await saveSettings(form)
       hasUserEdited.current = false
       setForm(toGymSettingsInput(updated))
+      setAdmissionFeeInput((updated.admissionFeePaise / 100).toFixed(2))
       setFeedback({ kind: 'success', message: 'Your gym settings have been saved to the database.' })
     } catch (error) {
       setFeedback({ kind: 'error', message: error instanceof Error ? error.message : 'Unable to save settings.' })
@@ -213,6 +219,7 @@ export function SettingsPage() {
   function discardChanges() {
     hasUserEdited.current = false
     setForm(toGymSettingsInput(settings))
+    setAdmissionFeeInput((settings.admissionFeePaise / 100).toFixed(2))
     setFeedback(null)
   }
 
@@ -222,7 +229,7 @@ export function SettingsPage() {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">Configuration</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">Gym settings</h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">Manage your gym profile and the default timing for membership expiry reminders.</p>
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted-foreground">Manage your gym profile, admission fee and membership expiry reminders.</p>
         </div>
         <div className="text-xs text-muted-foreground sm:text-right">
           <p className="font-medium text-foreground">Last updated</p>
@@ -257,6 +264,39 @@ export function SettingsPage() {
             <Field label="Gym address" htmlFor="gym-address" hint="Optional. Add the full address for reference.">
               <textarea id="gym-address" className={textareaClass} rows={3} value={form.address} onChange={(event) => update('address', event.target.value)} placeholder="Street, area, city, state, PIN code" />
             </Field>
+          </div>
+        </SectionCard>
+
+        <SectionCard title="Admission fee" description="Set the default amount that can optionally be added when recording a member's payment." icon={IndianRupee}>
+          <div className="max-w-md">
+            <Field label="Default admission fee" htmlFor="admission-fee" hint="Enter 0 when the gym does not charge an admission fee. The fee is applied only when the owner selects it while recording a payment.">
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">₹</span>
+                <input
+                  id="admission-fee"
+                  className={`${inputClass} pl-8`}
+                  type="number"
+                  min={0}
+                  max="90071992547409.91"
+                  step="0.01"
+                  value={admissionFeeInput}
+                  onChange={(event) => {
+                    const value = event.target.value
+                    setAdmissionFeeInput(value)
+                    hasUserEdited.current = true
+                    setFeedback(null)
+                    if (value === '') {
+                      update('admissionFeePaise', 0)
+                    } else if (/^\d*(?:\.\d{0,2})?$/.test(value) && Number.isFinite(Number(value))) {
+                      update('admissionFeePaise', Math.round(Number(value) * 100))
+                    }
+                  }}
+                  onBlur={() => setAdmissionFeeInput((form.admissionFeePaise / 100).toFixed(2))}
+                  required
+                />
+              </div>
+            </Field>
+            <p className="mt-2 text-xs text-muted-foreground">Current default: {new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(form.admissionFeePaise / 100)}. Changing this setting will not modify previously recorded payments.</p>
           </div>
         </SectionCard>
 

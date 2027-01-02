@@ -154,6 +154,8 @@ function MembershipWizard() {
   const { navigate } = useDashboardNavigation()
   const [step, setStep] = useState(0)
   const [memberId, setMemberId] = useState('')
+  const [memberSearch, setMemberSearch] = useState('')
+  const [isMemberPickerOpen, setIsMemberPickerOpen] = useState(false)
   const [planId, setPlanId] = useState('')
   const [startDate, setStartDate] = useState(getGymToday())
   const [notes, setNotes] = useState('')
@@ -162,9 +164,24 @@ function MembershipWizard() {
   const [isSaving, setIsSaving] = useState(false)
 
   const eligibleMembers = members.filter((member) => !member.archivedAt)
+  const normalizedMemberSearch = memberSearch.trim().toLowerCase()
+  const filteredEligibleMembers = useMemo(() => {
+    if (!normalizedMemberSearch) return eligibleMembers
+    return eligibleMembers.filter((member) =>
+      [member.fullName, member.phone, member.email]
+        .some((value) => value.toLowerCase().includes(normalizedMemberSearch)),
+    )
+  }, [eligibleMembers, normalizedMemberSearch])
   const activePlans = plans.filter((plan) => plan.isActive)
   const selectedMember = eligibleMembers.find((member) => member.id === memberId)
   const selectedPlan = activePlans.find((plan) => plan.id === planId)
+
+  function selectMember(id: string) {
+    setMemberId(id)
+    setMemberSearch('')
+    setIsMemberPickerOpen(false)
+    setOverlapAcknowledged(false)
+  }
   const endDate = selectedPlan && startDate
     ? calculateMembershipEndDate(startDate, selectedPlan.durationValue, selectedPlan.durationUnit)
     : ''
@@ -212,7 +229,79 @@ function MembershipWizard() {
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-7">
       <StepHeader step={step} />
       <form className="mt-7 space-y-6" onSubmit={handleSubmit}>
-        {step === 0 ? <div className="space-y-4"><div><h2 className="text-lg font-semibold text-foreground">Choose a member</h2><p className="mt-1 text-sm text-muted-foreground">Only non-archived members can receive a new membership.</p></div><label className="block"><span className="mb-1.5 block text-sm font-medium text-foreground">Member <span className="text-rose-600">*</span></span><select className={selectClass} value={memberId} onChange={(event) => { setMemberId(event.target.value); setOverlapAcknowledged(false) }}><option value="">Select a member</option>{eligibleMembers.map((member) => <option key={member.id} value={member.id}>{member.fullName} · {member.phone}</option>)}</select></label>{selectedMember ? <div className="rounded-xl border border-border bg-muted/30 p-4"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRound className="size-5" /></span><div><p className="font-semibold text-foreground">{selectedMember.fullName}</p><p className="text-xs text-muted-foreground">{selectedMember.phone} · Joined {formatDate(selectedMember.joinedAt)}</p></div></div></div> : null}{eligibleMembers.length === 0 ? <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">There are no eligible members. Add a member before creating a membership.</p> : null}</div> : null}
+        {step === 0 ? <div className="space-y-4"><div><h2 className="text-lg font-semibold text-foreground">Choose a member</h2><p className="mt-1 text-sm text-muted-foreground">Only non-archived members can receive a new membership.</p></div><div className="block">
+          <label htmlFor="membership-member-search" className="mb-1.5 block text-sm font-medium text-foreground">Member <span className="text-rose-600">*</span></label>
+          <div
+            className="relative"
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                setIsMemberPickerOpen(false)
+              }
+            }}
+          >
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                id="membership-member-search"
+                type="search"
+                role="combobox"
+                aria-label="Search members by name, phone or email"
+                aria-autocomplete="list"
+                aria-expanded={isMemberPickerOpen}
+                aria-controls="membership-member-options"
+                autoComplete="off"
+                className={`${inputClass} pl-9`}
+                placeholder="Search by name, phone or email…"
+                value={isMemberPickerOpen ? memberSearch : selectedMember ? `${selectedMember.fullName} · ${selectedMember.phone}` : memberSearch}
+                onFocus={() => {
+                  setMemberSearch('')
+                  setIsMemberPickerOpen(true)
+                }}
+                onChange={(event) => {
+                  setMemberSearch(event.target.value)
+                  setIsMemberPickerOpen(true)
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setIsMemberPickerOpen(false)
+                  if (event.key === 'Enter' && isMemberPickerOpen && filteredEligibleMembers.length > 0) {
+                    event.preventDefault()
+                    selectMember(filteredEligibleMembers[0].id)
+                  }
+                }}
+                disabled={eligibleMembers.length === 0}
+              />
+            </div>
+            {isMemberPickerOpen && eligibleMembers.length > 0 ? (
+              <div
+                id="membership-member-options"
+                role="listbox"
+                aria-label="Eligible members"
+                className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg"
+              >
+                {filteredEligibleMembers.length > 0 ? filteredEligibleMembers.map((member) => (
+                  <button
+                    key={member.id}
+                    type="button"
+                    role="option"
+                    aria-selected={member.id === memberId}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => selectMember(member.id)}
+                    className={`flex w-full items-start justify-between gap-3 rounded-lg px-3 py-2.5 text-left transition hover:bg-muted/70 ${member.id === memberId ? 'bg-primary/5' : ''}`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-foreground">{member.fullName}</span>
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{member.phone || 'No phone number'}{member.email ? ` · ${member.email}` : ''}</span>
+                    </span>
+                    {member.id === memberId ? <Check className="mt-0.5 size-4 shrink-0 text-primary" /> : null}
+                  </button>
+                )) : (
+                  <p className="px-3 py-4 text-center text-sm text-muted-foreground">No members match “{memberSearch}”.</p>
+                )}
+              </div>
+            ) : null}
+          </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">Search using the member’s name, phone number or email address.</p>
+        </div>{selectedMember ? <div className="rounded-xl border border-border bg-muted/30 p-4"><div className="flex items-center gap-3"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><UserRound className="size-5" /></span><div><p className="font-semibold text-foreground">{selectedMember.fullName}</p><p className="text-xs text-muted-foreground">{selectedMember.phone} · Joined {formatDate(selectedMember.joinedAt)}</p></div></div></div> : null}{eligibleMembers.length === 0 ? <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">There are no eligible members. Add a member before creating a membership.</p> : null}</div> : null}
 
         {step === 1 ? <div className="space-y-4"><div><h2 className="text-lg font-semibold text-foreground">Choose a plan</h2><p className="mt-1 text-sm text-muted-foreground">Only active plans are available for new memberships.</p></div>{activePlans.length ? <div className="grid gap-3 sm:grid-cols-2">{activePlans.map((plan) => <button key={plan.id} type="button" onClick={() => { setPlanId(plan.id); setOverlapAcknowledged(false) }} className={`rounded-xl border p-4 text-left transition ${planId === plan.id ? 'border-primary bg-primary/5 ring-2 ring-primary/15' : 'border-border hover:bg-muted/40'}`}><div className="flex items-start justify-between gap-3"><span className="font-semibold text-foreground">{plan.name}</span>{planId === plan.id ? <Check className="size-5 text-primary" /> : null}</div><p className="mt-1 text-xs text-muted-foreground">{formatPlanDuration(plan.durationValue, plan.durationUnit)}</p><p className="mt-4 text-xl font-bold text-foreground">{formatPlanPrice(plan.pricePaise)}</p><p className="mt-1 text-xs text-muted-foreground">{plan.description || 'Gym membership plan'}</p></button>)}</div> : <p className="rounded-lg bg-muted p-4 text-sm text-muted-foreground">No active plans are available. Create or activate a plan first.</p>}</div> : null}
 

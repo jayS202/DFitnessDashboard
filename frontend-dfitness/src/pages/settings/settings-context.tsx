@@ -31,6 +31,9 @@ function validateSettings(input: GymSettingsInput): GymSettingsInput {
   if (!Number.isInteger(input.reminderDaysBefore) || input.reminderDaysBefore < 0 || input.reminderDaysBefore > 30) {
     throw new Error('Reminder timing must be a whole number between 0 and 30 days.')
   }
+  if (!Number.isSafeInteger(input.admissionFeePaise) || input.admissionFeePaise < 0) {
+    throw new Error('Admission fee must be a valid non-negative amount.')
+  }
 
   return {
     name,
@@ -38,6 +41,7 @@ function validateSettings(input: GymSettingsInput): GymSettingsInput {
     phone: input.phone.trim(),
     email,
     reminderDaysBefore: input.reminderDaysBefore,
+    admissionFeePaise: input.admissionFeePaise,
   }
 }
 

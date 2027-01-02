@@ -49,3 +49,22 @@ def test_empty_optional_contact_fields_normalize_to_none() -> None:
     assert payload.address is None
     assert payload.phone is None
     assert payload.email is None
+
+
+def test_accepts_zero_admission_fee() -> None:
+    assert GymSettingsUpdate(admission_fee_paise=0).admission_fee_paise == 0
+
+
+def test_accepts_positive_admission_fee_in_paise() -> None:
+    assert GymSettingsUpdate(admission_fee_paise=12500).admission_fee_paise == 12500
+
+
+@pytest.mark.parametrize("fee", [-1, 9_007_199_254_740_992])
+def test_rejects_invalid_admission_fee(fee: int) -> None:
+    with pytest.raises(ValidationError):
+        GymSettingsUpdate(admission_fee_paise=fee)
+
+
+def test_rejects_null_admission_fee() -> None:
+    with pytest.raises(ValidationError):
+        GymSettingsUpdate(admission_fee_paise=None)

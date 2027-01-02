@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.core.owner_context import current_owner_id
 from app.models.audit import AuditLog
 from app.models.catalog import Membership
+from app.models.gym import GymSetting
 from app.models.enums import MembershipStatus, NotificationType, PaymentMethod, PaymentStatus
 from app.models.member import Member
 from app.models.messaging import OwnerNotification
@@ -33,6 +34,18 @@ def _now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _calculate_payment_amounts(
+    membership_price_paise: int,
+    configured_admission_fee_paise: int,
+    charge_admission_fee: bool,
+) -> tuple[int, int]:
+    admission_fee_paise = configured_admission_fee_paise if charge_admission_fee else 0
+    total_amount_paise = membership_price_paise + admission_fee_paise
+    if admission_fee_paise < 0 or total_amount_paise > 9_007_199_254_740_991:
+        raise PaymentValidationError("The total payment amount exceeds the supported INR limit.")
+    return total_amount_paise, admission_fee_paise
+
+
 def _get_payment_or_raise(db: Session, payment_id: UUID) -> Payment:
     payment = db.scalar(select(Payment).where(Payment.id == payment_id))
     if payment is None:
@@ -45,6 +58,7 @@ def _payment_snapshot(payment: Payment) -> dict:
         "id": str(payment.id),
         "membership_id": str(payment.membership_id),
         "amount_paise": payment.amount_paise,
+        "admission_fee_paise": payment.admission_fee_paise,
         "currency": payment.currency.strip(),
         "method": payment.method.value,
         "status": payment.status.value,
@@ -191,10 +205,23 @@ def create_payment(db: Session, payload: PaymentCreate) -> Payment:
 
     now = _now_utc()
     is_online = payload.method == PaymentMethod.online_link
+    gym_settings = db.scalar(
+        select(GymSetting).where(GymSetting.id == 1).with_for_update()
+    )
+    if payload.charge_admission_fee and gym_settings is None:
+        raise PaymentValidationError(
+            "Gym settings are unavailable. Reload settings before applying the admission fee."
+        )
+    # The fee value comes from server-side gym settings, never from browser-supplied money.
+    total_amount_paise, admission_fee_paise = _calculate_payment_amounts(
+        membership.price,
+        int(gym_settings.admission_fee_paise) if gym_settings is not None else 0,
+        payload.charge_admission_fee,
+    )
     payment = Payment(
         membership_id=membership.id,
-        # Never accept an amount from the browser. Use the immutable membership snapshot.
-        amount_paise=membership.price,
+        amount_paise=total_amount_paise,
+        admission_fee_paise=admission_fee_paise,
         currency="INR",
         method=payload.method,
         status=PaymentStatus.pending if is_online else PaymentStatus.succeeded,
@@ -244,7 +271,10 @@ def create_payment(db: Session, payload: PaymentCreate) -> Payment:
             OwnerNotification(
                 type=NotificationType.payment_succeeded,
                 title="Payment received",
-                message=f"A payment of ₹{(Decimal(payment.amount_paise) / Decimal(100)):,.2f} was recorded for {membership.plan_name}.",
+                message=(
+                    f"A payment of ₹{(Decimal(payment.amount_paise) / Decimal(100)):,.2f} "
+                    f"was recorded for {membership.plan_name}."
+                ),
                 member_id=member.id,
                 membership_id=membership.id,
                 payment_id=payment.id,

@@ -5,6 +5,7 @@ export type GymPayment = {
   id: string
   membershipId: string
   amountPaise: number
+  admissionFeePaise: number
   currency: 'INR'
   method: PaymentMethod
   status: PaymentState
@@ -24,6 +25,7 @@ export type GymPayment = {
 export type CreatePaymentInput = {
   membershipId: string
   method: PaymentMethod
+  chargeAdmissionFee: boolean
   reference: string
   notes: string
 }

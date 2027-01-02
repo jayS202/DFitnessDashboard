@@ -13,6 +13,7 @@ export type ReportPayment = {
   method: PaymentMethod
   status: PaymentState
   amountPaise: number
+  admissionFeePaise: number
   reference: string | null
 }
 
@@ -110,6 +111,7 @@ type ApiReportPayment = {
   method: PaymentMethod
   status: PaymentState
   amount_paise: number | string
+  admission_fee_paise?: number | string
   reference: string | null
 }
 
@@ -124,6 +126,7 @@ function fromPayment(item: ApiReportPayment): ReportPayment {
     method: item.method,
     status: item.status,
     amountPaise: Number(item.amount_paise),
+    admissionFeePaise: Number(item.admission_fee_paise ?? 0),
     reference: item.reference,
   }
 }

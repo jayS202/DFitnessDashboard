@@ -6,6 +6,7 @@ type ApiPayment = {
   id: string
   membership_id: string
   amount_paise: number | string
+  admission_fee_paise?: number | string
   currency: string
   method: PaymentMethod
   status: PaymentState
@@ -36,6 +37,7 @@ export function fromApiPayment(item: ApiPayment): GymPayment {
     id: item.id,
     membershipId: item.membership_id,
     amountPaise: Number(item.amount_paise),
+    admissionFeePaise: Number(item.admission_fee_paise ?? 0),
     currency: 'INR',
     method: item.method,
     status: item.status,
@@ -72,6 +74,7 @@ export async function postPayment(input: CreatePaymentInput): Promise<GymPayment
     body: JSON.stringify({
       membership_id: input.membershipId,
       method: input.method,
+      charge_admission_fee: input.chargeAdmissionFee,
       reference: input.reference.trim() || null,
       notes: input.notes.trim() || null,
     }),

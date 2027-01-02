@@ -13,6 +13,7 @@ class PaymentCreate(BaseModel):
 
     membership_id: UUID
     method: PaymentMethod
+    charge_admission_fee: bool = False
     reference: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=1000)
 
@@ -45,6 +46,7 @@ class PaymentRead(BaseModel):
     id: UUID
     membership_id: UUID
     amount_paise: int
+    admission_fee_paise: int
     currency: str
     method: PaymentMethod
     status: PaymentStatus

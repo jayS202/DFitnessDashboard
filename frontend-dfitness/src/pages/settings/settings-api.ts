@@ -10,6 +10,7 @@ type ApiGymSettings = {
   timezone: string
   currency: string
   reminder_days_before: number
+  admission_fee_paise: number | string
   updated_at: string
 }
 
@@ -23,6 +24,7 @@ function fromApi(value: ApiGymSettings): GymSettings {
     timezone: 'Asia/Kolkata',
     currency: 'INR',
     reminderDaysBefore: value.reminder_days_before,
+    admissionFeePaise: Number(value.admission_fee_paise ?? 0),
     updatedAt: value.updated_at,
   }
 }
@@ -34,6 +36,7 @@ function toApi(input: GymSettingsInput) {
     phone: input.phone,
     email: input.email,
     reminder_days_before: input.reminderDaysBefore,
+    admission_fee_paise: input.admissionFeePaise,
   }
 }
 

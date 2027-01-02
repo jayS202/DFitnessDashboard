@@ -8,12 +8,13 @@ export type GymSettings = {
   timezone: 'Asia/Kolkata'
   currency: 'INR'
   reminderDaysBefore: number
+  admissionFeePaise: number
   updatedAt: string
 }
 
 export type GymSettingsInput = Pick<
   GymSettings,
-  'name' | 'address' | 'phone' | 'email' | 'reminderDaysBefore'
+  'name' | 'address' | 'phone' | 'email' | 'reminderDaysBefore' | 'admissionFeePaise'
 >
 
 export const initialGymSettings: GymSettings = {
@@ -25,6 +26,7 @@ export const initialGymSettings: GymSettings = {
   timezone: 'Asia/Kolkata',
   currency: 'INR',
   reminderDaysBefore: 2,
+  admissionFeePaise: 0,
   updatedAt: new Date().toISOString(),
 }
 
@@ -35,6 +37,7 @@ export function toGymSettingsInput(settings: GymSettings): GymSettingsInput {
     phone: settings.phone,
     email: settings.email,
     reminderDaysBefore: settings.reminderDaysBefore,
+    admissionFeePaise: settings.admissionFeePaise,
   }
 }
 

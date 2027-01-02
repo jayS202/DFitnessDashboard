@@ -37,6 +37,7 @@ class ReportPaymentRow(BaseModel):
     method: PaymentMethod
     status: PaymentStatus
     amount_paise: int
+    admission_fee_paise: int
     reference: str | None
 
 

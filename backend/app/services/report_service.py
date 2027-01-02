@@ -97,6 +97,7 @@ def _payment_row(payment: Payment, member: Member) -> dict:
         "method": payment.method,
         "status": payment.status,
         "amount_paise": payment.amount_paise,
+        "admission_fee_paise": payment.admission_fee_paise,
         "reference": payment.reference,
     }
 
@@ -213,12 +214,12 @@ def get_report(db: Session, range_key: ReportRange) -> ReportSummary:
         select(
             Membership.plan_name,
             func.count(Payment.id).label("payment_count"),
-            func.coalesce(func.sum(Payment.amount_paise), 0).label("revenue_paise"),
+            func.coalesce(func.sum(Payment.amount_paise - Payment.admission_fee_paise), 0).label("revenue_paise"),
         )
         .join(Membership, Membership.id == Payment.membership_id)
         .where(*successful_filter)
         .group_by(Membership.plan_name)
-        .order_by(func.count(Payment.id).desc(), func.sum(Payment.amount_paise).desc(), Membership.plan_name.asc())
+        .order_by(func.count(Payment.id).desc(), func.sum(Payment.amount_paise - Payment.admission_fee_paise).desc(), Membership.plan_name.asc())
         .limit(5)
     ).all()
     top_plans = [

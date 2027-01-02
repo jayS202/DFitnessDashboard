@@ -129,3 +129,25 @@ def test_local_calendar_date_uses_a_literal_timezone_for_grouping() -> None:
     assert sql.count(expression) == 3
     # No timezone bind parameter can diverge between SELECT and GROUP BY.
     assert "Asia/Kolkata" not in compiled.params.values()
+
+
+def test_report_payment_row_exposes_admission_fee_snapshot() -> None:
+    from uuid import uuid4
+
+    from app.schemas.report import ReportPaymentRow
+
+    payment = ReportPaymentRow.model_validate({
+        "id": str(uuid4()),
+        "membership_id": str(uuid4()),
+        "member_id": str(uuid4()),
+        "member_name": "Test Member",
+        "created_at": "2027-01-02T10:00:00+05:30",
+        "paid_at": "2027-01-02T10:00:00+05:30",
+        "method": "cash",
+        "status": "succeeded",
+        "amount_paise": 112500,
+        "admission_fee_paise": 12500,
+        "reference": None,
+    })
+    assert payment.amount_paise == 112500
+    assert payment.admission_fee_paise == 12500

@@ -14,6 +14,8 @@ class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (
         CheckConstraint("amount_paise > 0", name="amount_positive"),
+        CheckConstraint("admission_fee_paise >= 0", name="admission_fee_paise_nonnegative"),
+        CheckConstraint("amount_paise >= admission_fee_paise", name="payment_amount_covers_admission_fee"),
         CheckConstraint("(status = 'succeeded') = (paid_at IS NOT NULL)", name="paid_at_matches_status"),
         CheckConstraint("method = 'online_link' OR status IN ('succeeded', 'cancelled')", name="offline_payment_status"),
         Index("payments_one_success_key", "membership_id", unique=True, postgresql_where=text("status = 'succeeded'")),
@@ -27,6 +29,8 @@ class Payment(Base):
     membership_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("memberships.id"), nullable=False)
     # Amount values are integer paise, matching the applied initial migration.
     amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # Stored separately for an auditable amount breakdown; amount_paise is the total charged.
+    admission_fee_paise: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text("0"))
     currency: Mapped[str] = mapped_column(CHAR(3), nullable=False, server_default=text("'INR'"))
     method: Mapped[PaymentMethod] = mapped_column(pg_enum(PaymentMethod, "payment_method"), nullable=False)
     status: Mapped[PaymentStatus] = mapped_column(pg_enum(PaymentStatus, "payment_status"), nullable=False)
